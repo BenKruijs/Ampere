@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Woning in 3D</title>
+<style>
+:root{--bg:#e7e4de;--card:#fcfbf9;--fg:#24221f;--muted:#6f6a63;--line:rgba(36,34,31,.15);--accent:#a8694f;--accent-fg:#fffaf6;--err:#a3362b}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1e20;--card:#2a2b2e;--fg:#ecebe8;--muted:#a19d97;--line:rgba(236,235,232,.16);--accent:#d08e70;--accent-fg:#1d1e20;--err:#f08a7e}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px}
+main{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 24px}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:0 0 20px;color:var(--muted);font-size:15px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--fg)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{margin-top:14px;width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-fg);cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+#melding{min-height:1.5em;margin:12px 0 0;font-size:14px;color:var(--err)}
+#melding.info{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Woning in 3D</h1>
+  <p>Vul de sleutel in om het model te bekijken.</p>
+  <form id="login" novalidate>
+    <label for="sleutel">Sleutel</label>
+    <input id="sleutel" type="password" autocomplete="current-password" required>
+    <button id="knop" type="submit">Openen</button>
+    <div id="melding" role="status" aria-live="polite"></div>
+  </form>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  const C=window.WONING_CONFIG;
+  const melding=document.getElementById('melding'),knop=document.getElementById('knop'),veld=document.getElementById('sleutel');
+  const zeg=(t,info)=>{melding.textContent=t;melding.className=info?'info':'';};
+  if(!window.supabase){zeg('De inlogbibliotheek kon niet laden. Herlaad de pagina.');return;}
+  const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true}});
+
+  // Model ophalen uit de privé-opslagbak en de pagina erdoor vervangen
+  async function toonModel(){
+    zeg('Model laden...',true);
+    // tijdelijke link (1 minuut), zonder browsercache zodat je altijd de nieuwste versie ziet
+    const {data,error}=await sb.storage.from(C.bak).createSignedUrl(C.bestand,60);
+    if(error||!data){
+      zeg('Met deze sleutel is het model niet te openen, of het staat nog niet in Supabase.');
+      knop.disabled=false;return false;
+    }
+    let html;
+    try{const r=await fetch(data.signedUrl,{cache:'no-store'});if(!r.ok)throw new Error(r.status);html=await r.text();}
+    catch(err){zeg('Het model kon niet laden. Probeer het later opnieuw.');knop.disabled=false;return false;}
+    document.open();
+    document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">'+html);
+    document.close();
+    return true;
+  }
+
+  document.getElementById('login').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const pw=veld.value;
+    if(!pw){zeg('Vul de sleutel in.');veld.focus();return;}
+    knop.disabled=true;zeg('Controleren...',true);
+    let res;
+    try{res=await sb.auth.signInWithPassword({email:C.toegang,password:pw});}
+    catch(err){zeg('Geen verbinding met Supabase. Staat het project op pauze?');knop.disabled=false;return;}
+    if(res.error){
+      zeg(res.error.status===429?'Te veel pogingen. Wacht even en probeer het opnieuw.':'Deze sleutel klopt niet.');
+      knop.disabled=false;veld.select();return;
+    }
+    toonModel();
+  });
+
+  // Al eerder ingelogd op dit apparaat: meteen het model tonen
+  sb.auth.getSession().then(({data})=>{if(data&&data.session){knop.disabled=true;toonModel();}});
+})();
+</script>
+</body>
+</html>
