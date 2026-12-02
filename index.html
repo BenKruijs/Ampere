@@ -88,7 +88,9 @@ button[disabled]{opacity:.6;cursor:wait}
     try{res=await sb.auth.signInWithPassword({email:C.toegang,password:pw});}
     catch(err){zeg('Geen verbinding met Supabase. Staat het project op pauze?');knop.disabled=false;return;}
     if(res.error){
-      zeg(res.error.status===429?'Te veel pogingen. Wacht even en probeer het opnieuw.':'Deze sleutel klopt niet.');
+      // de reden van Supabase erbij, zodat duidelijk is of het echt aan de sleutel ligt
+      const reden=(res.error.code||'')+(res.error.message?' – '+res.error.message:'');
+      zeg((res.error.status===429?'Te veel pogingen. Wacht even en probeer het opnieuw.':'Deze sleutel klopt niet.')+(reden?' ('+reden+')':''));
       knop.disabled=false;veld.select();return;
     }
     toonModel();
