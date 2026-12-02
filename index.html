@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<!-- op het beginscherm gezet opent de pagina als app, zonder adresbalk -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Woning 3D">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Woning in 3D</title>
 <style>
 :root{--bg:#e7e4de;--card:#fcfbf9;--fg:#24221f;--muted:#6f6a63;--line:rgba(36,34,31,.15);--accent:#a8694f;--accent-fg:#fffaf6;--err:#a3362b}
@@ -21,6 +27,7 @@ button{margin-top:14px;width:100%;font:inherit;font-weight:600;padding:12px;bord
 button[disabled]{opacity:.6;cursor:wait}
 #melding{min-height:1.5em;margin:12px 0 0;font-size:14px;color:var(--err)}
 #melding.info{color:var(--muted)}
+#melding a{color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -44,20 +51,30 @@ button[disabled]{opacity:.6;cursor:wait}
   if(!window.supabase){zeg('De inlogbibliotheek kon niet laden. Herlaad de pagina.');return;}
   const sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true}});
 
+  // Welke verdieping: ./?v=boven is de bovenverdieping, zonder ?v de begane grond
+  const boven=new URLSearchParams(location.search).get('v')==='boven';
+  const bestand=boven?(C.bestandBoven||'bovenverdieping-3d.html'):C.bestand;
+
   // Model ophalen uit de privé-opslagbak en de pagina erdoor vervangen
   async function toonModel(){
     zeg('Model laden...',true);
     // tijdelijke link (1 minuut), zonder browsercache zodat je altijd de nieuwste versie ziet
-    const {data,error}=await sb.storage.from(C.bak).createSignedUrl(C.bestand,60);
+    const {data,error}=await sb.storage.from(C.bak).createSignedUrl(bestand,60);
     if(error||!data){
-      zeg('Met deze sleutel is het model niet te openen, of het staat nog niet in Supabase.');
+      if(boven){
+        melding.className='';
+        melding.innerHTML='De bovenverdieping staat nog niet online. <a href="'+location.pathname+'">Terug naar de begane grond</a>';
+      }else zeg('Met deze sleutel is het model niet te openen, of het staat nog niet in Supabase.');
       knop.disabled=false;return false;
     }
     let html;
     try{const r=await fetch(data.signedUrl,{cache:'no-store'});if(!r.ok)throw new Error(r.status);html=await r.text();}
     catch(err){zeg('Het model kon niet laden. Probeer het later opnieuw.');knop.disabled=false;return false;}
     document.open();
-    document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">'+html);
+    document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">'
+      +'<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Woning 3D"><link rel="manifest" href="manifest.webmanifest">'
+      +'<script>window.WONING_ONLINE=true<\/script>'  // laat het model weten dat verdiepingknoppen via ?v= moeten
+      +html);
     document.close();
     return true;
   }
