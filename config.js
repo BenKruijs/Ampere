@@ -7,5 +7,6 @@ window.WONING_CONFIG = {
   toegang: 'toegang@woning-3d.nl',
   // Opslagbak en bestandsnaam van het model in Supabase Storage
   bak: 'woning',
-  bestand: 'begane-grond-3d.html',
+bestand: 'ampere/begane-grond-3d.html',
+bestandBoven: 'ampere/bovenverdieping-3d.html',
 };
